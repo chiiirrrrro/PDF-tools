@@ -1,0 +1,25 @@
+#outputName {
+  width: 220px;
+}
+
+.option-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 720px;
+  margin-top: 8px;
+}
+
+.option-group label {
+  margin: 0;
+  font-weight: 500;
+}
+
+.option-group select {
+  margin-left: 6px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  border: 1px solid #aaa;
+  background: #fff;
+  font-size: 0.9rem;
+}
