@@ -1,0 +1,242 @@
+const pdfFileInput = document.getElementById('pdfFile');
+const pagesContainer = document.getElementById('pages-container');
+const pageSummary = document.getElementById('pageSummary');
+const outputNameInput = document.getElementById('outputName');
+const rotateAllBtn = document.getElementById('rotateAllBtn');
+const restoreAllBtn = document.getElementById('restoreAllBtn');
+const saveBtn = document.getElementById('saveBtn');
+const progressBar = document.getElementById('progress-bar');
+const statusElem = document.getElementById('status');
+
+let sourcePdfBytes = null;
+let pageItems = []; // { originalPageIndex: 0, rotation: 0, deleted: false }
+
+function normalizeAngle(deg) {
+  return ((deg % 360) + 360) % 360;
+}
+
+function updateSummary() {
+  if (!pageSummary) return;
+  if (pageItems.length === 0) {
+    pageSummary.textContent = '';
+    return;
+  }
+  const activeCount = pageItems.filter(item => !item.deleted).length;
+  const deletedCount = pageItems.length - activeCount;
+  pageSummary.textContent = `全${pageItems.length}ページ（出力対象：${activeCount}ページ / 削除予定：${deletedCount}ページ）`;
+}
+
+function renderPages() {
+  pagesContainer.innerHTML = '';
+
+  if (pageItems.length === 0) {
+    pagesContainer.innerHTML = '<p class="empty-msg">上の「PDFファイルを選択」からPDFを読み込んでください。</p>';
+    updateSummary();
+    return;
+  }
+
+  let outputPageNum = 0;
+
+  pageItems.forEach((item, index) => {
+    const row = document.createElement('div');
+    if (item.deleted) {
+      row.classList.add('is-deleted');
+    }
+
+    if (!item.deleted) {
+      outputPageNum++;
+    }
+
+    const infoDiv = document.createElement('div');
+    infoDiv.className = 'page-info';
+
+    const badge = document.createElement('span');
+    badge.className = 'page-badge';
+    badge.textContent = item.deleted ? `元${item.originalPageIndex + 1}p` : `${outputPageNum}ページ目`;
+    infoDiv.appendChild(badge);
+
+    const meta = document.createElement('span');
+    meta.className = item.deleted ? 'page-meta deleted-label' : 'page-meta';
+    if (item.deleted) {
+      meta.textContent = `（元 ${item.originalPageIndex + 1} ページ目・削除予定）`;
+    } else {
+      const rotText = item.rotation === 0 ? '回転なし' : `回転: +${item.rotation}°`;
+      meta.textContent = `（元 ${item.originalPageIndex + 1} ページ目 / ${rotText}）`;
+    }
+    infoDiv.appendChild(meta);
+
+    row.appendChild(infoDiv);
+
+    const actionsDiv = document.createElement('div');
+    actionsDiv.className = 'row-actions';
+
+    const upBtn = document.createElement('button');
+    upBtn.type = 'button';
+    upBtn.textContent = '↑';
+    upBtn.className = 'neutral-btn small-btn';
+    upBtn.disabled = index === 0;
+    upBtn.style.opacity = index === 0 ? '0.4' : '1';
+    upBtn.addEventListener('click', () => {
+      if (index > 0) {
+        [pageItems[index - 1], pageItems[index]] = [pageItems[index], pageItems[index - 1]];
+        renderPages();
+      }
+    });
+    actionsDiv.appendChild(upBtn);
+
+    const downBtn = document.createElement('button');
+    downBtn.type = 'button';
+    downBtn.textContent = '↓';
+    downBtn.className = 'neutral-btn small-btn';
+    downBtn.disabled = index === pageItems.length - 1;
+    downBtn.style.opacity = index === pageItems.length - 1 ? '0.4' : '1';
+    downBtn.addEventListener('click', () => {
+      if (index < pageItems.length - 1) {
+        [pageItems[index + 1], pageItems[index]] = [pageItems[index], pageItems[index + 1]];
+        renderPages();
+      }
+    });
+    actionsDiv.appendChild(downBtn);
+
+    const rotLeftBtn = document.createElement('button');
+    rotLeftBtn.type = 'button';
+    rotLeftBtn.textContent = '↺90°';
+    rotLeftBtn.className = 'secondary-btn small-btn';
+    rotLeftBtn.disabled = item.deleted;
+    rotLeftBtn.addEventListener('click', () => {
+      item.rotation = normalizeAngle(item.rotation - 90);
+      renderPages();
+    });
+    actionsDiv.appendChild(rotLeftBtn);
+
+    const rotRightBtn = document.createElement('button');
+    rotRightBtn.type = 'button';
+    rotRightBtn.textContent = '↻90°';
+    rotRightBtn.className = 'secondary-btn small-btn';
+    rotRightBtn.disabled = item.deleted;
+    rotRightBtn.addEventListener('click', () => {
+      item.rotation = normalizeAngle(item.rotation + 90);
+      renderPages();
+    });
+    actionsDiv.appendChild(rotRightBtn);
+
+    const toggleDelBtn = document.createElement('button');
+    toggleDelBtn.type = 'button';
+    toggleDelBtn.textContent = item.deleted ? '復元' : '削除';
+    toggleDelBtn.className = item.deleted ? 'neutral-btn small-btn' : 'danger-btn small-btn';
+    toggleDelBtn.addEventListener('click', () => {
+      item.deleted = !item.deleted;
+      renderPages();
+    });
+    actionsDiv.appendChild(toggleDelBtn);
+
+    row.appendChild(actionsDiv);
+    pagesContainer.appendChild(row);
+  });
+
+  updateSummary();
+}
+
+pdfFileInput.addEventListener('change', async function () {
+  const file = this.files && this.files[0];
+  statusElem.textContent = '';
+  progressBar.style.width = '0%';
+
+  if (!file) {
+    sourcePdfBytes = null;
+    pageItems = [];
+    renderPages();
+    return;
+  }
+
+  if (!outputNameInput.value.trim()) {
+    outputNameInput.value = file.name.replace(/\.pdf$/i, '') + '_edited';
+  }
+
+  try {
+    sourcePdfBytes = await file.arrayBuffer();
+    const pdfDoc = await PDFLib.PDFDocument.load(sourcePdfBytes);
+    const count = pdfDoc.getPageCount();
+
+    pageItems = Array.from({ length: count }, (_, idx) => ({
+      originalPageIndex: idx,
+      rotation: 0,
+      deleted: false
+    }));
+
+    renderPages();
+  } catch (err) {
+    console.error(err);
+    statusElem.textContent = 'PDFの読み込みに失敗しました。';
+  }
+});
+
+rotateAllBtn.addEventListener('click', () => {
+  pageItems.forEach(item => {
+    if (!item.deleted) {
+      item.rotation = normalizeAngle(item.rotation + 90);
+    }
+  });
+  renderPages();
+});
+
+restoreAllBtn.addEventListener('click', () => {
+  pageItems.forEach(item => {
+    item.deleted = false;
+  });
+  renderPages();
+});
+
+saveBtn.addEventListener('click', async () => {
+  if (!sourcePdfBytes || pageItems.length === 0) {
+    statusElem.textContent = 'PDFファイルを選択してください。';
+    return;
+  }
+
+  const activeItems = pageItems.filter(item => !item.deleted);
+  if (activeItems.length === 0) {
+    statusElem.textContent = '出力対象となるページがありません。削除を解除してください。';
+    return;
+  }
+
+  try {
+    statusElem.textContent = 'PDFを作成中…';
+    progressBar.style.width = '0%';
+
+    const srcDoc = await PDFLib.PDFDocument.load(sourcePdfBytes);
+    const outDoc = await PDFLib.PDFDocument.create();
+
+    for (let i = 0; i < activeItems.length; i++) {
+      const target = activeItems[i];
+      const [copiedPage] = await outDoc.copyPages(srcDoc, [target.originalPageIndex]);
+      const currentRot = copiedPage.getRotation().angle;
+      copiedPage.setRotation(PDFLib.degrees(normalizeAngle(currentRot + target.rotation)));
+      outDoc.addPage(copiedPage);
+
+      progressBar.style.width = `${Math.floor(((i + 1) / activeItems.length) * 100)}%`;
+      await new Promise(r => setTimeout(r, 10));
+    }
+
+    const outBytes = await outDoc.save();
+    const blob = new Blob([outBytes], { type: 'application/pdf' });
+    const url = URL.createObjectURL(blob);
+
+    const rawTitle = outputNameInput.value.trim() || 'edited_pages';
+    const safeTitle = rawTitle.replace(/\.pdf$/i, '');
+
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${safeTitle}.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+
+    statusElem.textContent = '完了！PDFをダウンロードしました。';
+  } catch (err) {
+    console.error(err);
+    statusElem.textContent = `エラーが発生しました: ${err.message}`;
+  }
+});
+
+renderPages();

@@ -1,0 +1,63 @@
+#outputName {
+  width: 220px;
+}
+
+#pages-container > div {
+  margin-bottom: 6px;
+  padding: 6px 8px;
+  border: 1px solid #eee;
+  background: #fafafa;
+  border-radius: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  box-sizing: border-box;
+}
+
+#pages-container > div.is-deleted {
+  background: #fff5f5;
+  border-color: #f5c2c7;
+  opacity: 0.72;
+}
+
+.page-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  overflow: hidden;
+  flex-wrap: wrap;
+}
+
+.page-badge {
+  font-weight: 700;
+  min-width: 52px;
+  font-size: 0.9rem;
+}
+
+.page-meta {
+  font-size: 0.85rem;
+  color: #555;
+}
+
+.page-meta.deleted-label {
+  color: #c62828;
+  font-weight: 600;
+}
+
+.row-actions {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+.row-actions button {
+  margin-top: 0;
+}
+
+.empty-msg {
+  color: #777;
+  font-size: 0.9rem;
+  margin: 4px 0;
+}
