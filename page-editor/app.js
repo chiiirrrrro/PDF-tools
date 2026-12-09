@@ -35,8 +35,8 @@ function closePreviewModal() {
   }
 }
 
-function openPreviewModal(src, captionText) {
-  if (!previewModal || !modalPreviewImg) return;
+function setModalImage(src) {
+  if (!modalPreviewImg) return;
   if (!src) {
     modalPreviewImg.classList.remove('has-src');
     modalPreviewImg.removeAttribute('src');
@@ -44,8 +44,24 @@ function openPreviewModal(src, captionText) {
     modalPreviewImg.src = src;
     modalPreviewImg.classList.add('has-src');
   }
+}
+
+function openPreviewModalLoading(captionText, fallbackSrc = '') {
+  if (!previewModal) return;
+  setModalImage(fallbackSrc);
   if (modalPreviewCaption) {
-    modalPreviewCaption.textContent = captionText || '';
+    modalPreviewCaption.textContent = fallbackSrc
+      ? `${captionText}（高画質プレビューを読み込み中…）`
+      : `${captionText}（プレビューを読み込み中…）`;
+  }
+  previewModal.style.display = 'flex';
+}
+
+function openPreviewModalDone(src, captionText) {
+  if (!previewModal) return;
+  setModalImage(src);
+  if (modalPreviewCaption) {
+    modalPreviewCaption.textContent = src ? captionText : `${captionText}（プレビューを表示できませんでした）`;
   }
   previewModal.style.display = 'flex';
 }
@@ -53,6 +69,7 @@ function openPreviewModal(src, captionText) {
 if (closeModalBtn) {
   closeModalBtn.addEventListener('click', closePreviewModal);
 }
+
 if (previewModal) {
   previewModal.addEventListener('click', (e) => {
     if (e.target === previewModal) {
@@ -60,6 +77,12 @@ if (previewModal) {
     }
   });
 }
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && previewModal && previewModal.style.display === 'flex') {
+    closePreviewModal();
+  }
+});
 
 async function getRenderedPageDataUrl(originalPageIndex, extraRotation = 0, scale = 0.25) {
   if (!pdfJsDoc) return null;
@@ -125,7 +148,7 @@ function renderPages() {
     const thumbImg = document.createElement('img');
     thumbImg.className = 'page-thumb';
     thumbImg.alt = `${item.originalPageIndex + 1}p`;
-    thumbImg.title = 'クリックで拡大表示';
+    thumbImg.title = 'タップで拡大表示';
 
     const displayPageLabel = item.deleted
       ? `元 ${item.originalPageIndex + 1} ページ目（削除予定）`
@@ -142,12 +165,15 @@ function renderPages() {
       });
 
     thumbImg.addEventListener('click', async () => {
+      const currentThumbSrc = thumbImg.getAttribute('src') || '';
+      openPreviewModalLoading(displayPageLabel, currentThumbSrc);
+
       try {
-        const largeUrl = await getRenderedPageDataUrl(item.originalPageIndex, item.rotation, 1.2);
-        openPreviewModal(largeUrl || thumbImg.src || '', displayPageLabel);
+        const largeUrl = await getRenderedPageDataUrl(item.originalPageIndex, item.rotation, 1.5);
+        openPreviewModalDone(largeUrl || currentThumbSrc, displayPageLabel);
       } catch (err) {
         console.error('拡大プレビュー描画エラー:', err);
-        openPreviewModal(thumbImg.src || '', displayPageLabel);
+        openPreviewModalDone(currentThumbSrc, displayPageLabel);
       }
     });
     infoDiv.appendChild(thumbImg);
