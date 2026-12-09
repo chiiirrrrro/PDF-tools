@@ -25,7 +25,7 @@
 
   <label>
     出力ファイル名：
-    <input type="text" id="outputName" placeholder="例：file_edited" />
+    <input type="text" id="outputName" placeholder="例：整理済み楽譜" />
   </label>
 
   <label for="pdfFile" class="file-select-btn">PDFファイルを選択</label>
@@ -51,11 +51,11 @@
   <p id="status"></p>
 
   <!-- プレビュー拡大モーダル -->
-  <div id="preview-modal" onclick="closePreviewModal()">
-    <div id="preview-modal-content" onclick="event.stopPropagation()">
+  <div id="preview-modal" style="display: none;">
+    <div id="preview-modal-content">
       <img id="modal-preview-img" alt="ページ拡大プレビュー" />
       <div id="modal-preview-caption"></div>
-      <button type="button" onclick="closePreviewModal()">閉じる</button>
+      <button id="closeModalBtn" type="button">閉じる</button>
     </div>
   </div>
 
