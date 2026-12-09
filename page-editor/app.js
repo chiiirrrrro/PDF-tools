@@ -1,4 +1,4 @@
-if (window.pdfjsLib) {
+if (window.pdfjsLib && pdfjsLib.GlobalWorkerOptions) {
   pdfjsLib.GlobalWorkerOptions.workerSrc =
     'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 }
@@ -15,11 +15,12 @@ const statusElem = document.getElementById('status');
 const previewModal = document.getElementById('preview-modal');
 const modalPreviewImg = document.getElementById('modal-preview-img');
 const modalPreviewCaption = document.getElementById('modal-preview-caption');
+const closeModalBtn = document.getElementById('closeModalBtn');
 
 let sourcePdfBytes = null;
 let pdfJsDoc = null;
 let pageItems = []; // { originalPageIndex: 0, rotation: 0, deleted: false }
-const thumbCache = new Map(); // key: `${originalPageIndex}_${rotation}_${scale}` -> dataUrl
+const thumbCache = new Map();
 
 function normalizeAngle(deg) {
   return ((deg % 360) + 360) % 360;
@@ -27,7 +28,7 @@ function normalizeAngle(deg) {
 
 function closePreviewModal() {
   if (!previewModal) return;
-  previewModal.classList.remove('open');
+  previewModal.style.display = 'none';
   if (modalPreviewImg) {
     modalPreviewImg.classList.remove('has-src');
     modalPreviewImg.removeAttribute('src');
@@ -46,7 +47,18 @@ function openPreviewModal(src, captionText) {
   if (modalPreviewCaption) {
     modalPreviewCaption.textContent = captionText || '';
   }
-  previewModal.classList.add('open');
+  previewModal.style.display = 'flex';
+}
+
+if (closeModalBtn) {
+  closeModalBtn.addEventListener('click', closePreviewModal);
+}
+if (previewModal) {
+  previewModal.addEventListener('click', (e) => {
+    if (e.target === previewModal) {
+      closePreviewModal();
+    }
+  });
 }
 
 async function getRenderedPageDataUrl(originalPageIndex, extraRotation = 0, scale = 0.25) {
@@ -253,7 +265,13 @@ pdfFileInput.addEventListener('change', async function () {
 
     if (window.pdfjsLib) {
       const jsBuffer = sourcePdfBytes.slice(0);
-      pdfJsDoc = await pdfjsLib.getDocument({ data: jsBuffer }).promise;
+      try {
+        pdfJsDoc = await pdfjsLib.getDocument({ data: jsBuffer }).promise;
+      } catch (workerErr) {
+        console.warn('ワーカーあり読み込みに失敗、disableWorkerで再試行:', workerErr);
+        const fallbackBuffer = sourcePdfBytes.slice(0);
+        pdfJsDoc = await pdfjsLib.getDocument({ data: fallbackBuffer, disableWorker: true }).promise;
+      }
     } else {
       statusElem.textContent = 'プレビュー用ライブラリ（pdf.js）を読み込めませんでした。ページ操作と保存は可能です。';
     }
