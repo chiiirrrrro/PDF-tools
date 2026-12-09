@@ -36,13 +36,20 @@
   background: #fff;
   border: 1px solid #ccc;
   border-radius: 3px;
-  cursor: zoom-in;
+  cursor: pointer;
+  touch-action: manipulation;
   flex-shrink: 0;
   display: inline-block;
+  transition: transform 0.15s, border-color 0.15s;
 }
 
 .page-thumb:hover {
   border-color: #1976d2;
+}
+
+.page-thumb:active {
+  transform: scale(0.96);
+  border-color: #0d47a1;
 }
 
 .page-badge {
@@ -83,30 +90,28 @@
   display: none;
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.7);
+  background: rgba(0, 0, 0, 0.75);
   z-index: 1000;
   align-items: center;
   justify-content: center;
   padding: 16px;
-}
-
-#preview-modal.open {
-  display: flex;
+  touch-action: manipulation;
 }
 
 #preview-modal-content {
   background: #fff;
   padding: 14px;
   border-radius: 8px;
-  max-width: 90vw;
-  max-height: 90vh;
+  max-width: 92vw;
+  max-height: 92vh;
   text-align: center;
   box-sizing: border-box;
+  overflow: auto;
 }
 
 #modal-preview-img {
-  max-width: 80vw;
-  max-height: 72vh;
+  max-width: 84vw;
+  max-height: 70vh;
   margin: 0 auto 10px;
   border: 1px solid #ddd;
   display: none;
@@ -119,5 +124,6 @@
 #modal-preview-caption {
   font-size: 0.9rem;
   font-weight: 600;
-  margin-bottom: 6px;
+  margin-bottom: 10px;
+  color: #222;
 }
