@@ -148,10 +148,6 @@ button.danger-btn:hover {
   max-width: 760px;
   margin-top: 12px;
 }
-@media (max-width: 560px) {
-  .tool-cards {
-    grid-template-columns: 1fr;
-  }
 
 .tool-card {
   display: block;
