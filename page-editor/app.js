@@ -1,3 +1,8 @@
+if (window.pdfjsLib) {
+  pdfjsLib.GlobalWorkerOptions.workerSrc =
+    'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+}
+
 const pdfFileInput = document.getElementById('pdfFile');
 const pagesContainer = document.getElementById('pages-container');
 const pageSummary = document.getElementById('pageSummary');
@@ -7,12 +12,67 @@ const restoreAllBtn = document.getElementById('restoreAllBtn');
 const saveBtn = document.getElementById('saveBtn');
 const progressBar = document.getElementById('progress-bar');
 const statusElem = document.getElementById('status');
+const previewModal = document.getElementById('preview-modal');
+const modalPreviewImg = document.getElementById('modal-preview-img');
+const modalPreviewCaption = document.getElementById('modal-preview-caption');
 
 let sourcePdfBytes = null;
+let pdfJsDoc = null;
 let pageItems = []; // { originalPageIndex: 0, rotation: 0, deleted: false }
+const thumbCache = new Map(); // key: `${originalPageIndex}_${rotation}_${scale}` -> dataUrl
 
 function normalizeAngle(deg) {
   return ((deg % 360) + 360) % 360;
+}
+
+function closePreviewModal() {
+  if (!previewModal) return;
+  previewModal.classList.remove('open');
+  if (modalPreviewImg) {
+    modalPreviewImg.classList.remove('has-src');
+    modalPreviewImg.removeAttribute('src');
+  }
+}
+
+function openPreviewModal(src, captionText) {
+  if (!previewModal || !modalPreviewImg) return;
+  if (!src) {
+    modalPreviewImg.classList.remove('has-src');
+    modalPreviewImg.removeAttribute('src');
+  } else {
+    modalPreviewImg.src = src;
+    modalPreviewImg.classList.add('has-src');
+  }
+  if (modalPreviewCaption) {
+    modalPreviewCaption.textContent = captionText || '';
+  }
+  previewModal.classList.add('open');
+}
+
+async function getRenderedPageDataUrl(originalPageIndex, extraRotation = 0, scale = 0.25) {
+  if (!pdfJsDoc) return null;
+  const rot = normalizeAngle(extraRotation);
+  const cacheKey = `${originalPageIndex}_${rot}_${scale}`;
+  if (thumbCache.has(cacheKey)) {
+    return thumbCache.get(cacheKey);
+  }
+
+  const page = await pdfJsDoc.getPage(originalPageIndex + 1);
+  const baseViewport = page.getViewport({ scale });
+  const viewport = page.getViewport({
+    scale,
+    rotation: normalizeAngle(baseViewport.rotation + rot)
+  });
+
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.floor(viewport.width));
+  canvas.height = Math.max(1, Math.floor(viewport.height));
+  const ctx = canvas.getContext('2d');
+  await page.render({ canvasContext: ctx, viewport }).promise;
+
+  const dataUrl = canvas.toDataURL('image/png');
+  thumbCache.set(cacheKey, dataUrl);
+  return dataUrl;
 }
 
 function updateSummary() {
@@ -49,6 +109,36 @@ function renderPages() {
 
     const infoDiv = document.createElement('div');
     infoDiv.className = 'page-info';
+
+    const thumbImg = document.createElement('img');
+    thumbImg.className = 'page-thumb';
+    thumbImg.alt = `${item.originalPageIndex + 1}p`;
+    thumbImg.title = 'クリックで拡大表示';
+
+    const displayPageLabel = item.deleted
+      ? `元 ${item.originalPageIndex + 1} ページ目（削除予定）`
+      : `${outputPageNum}ページ目（元 ${item.originalPageIndex + 1} ページ目）`;
+
+    getRenderedPageDataUrl(item.originalPageIndex, item.rotation, 0.25)
+      .then(dataUrl => {
+        if (dataUrl) {
+          thumbImg.src = dataUrl;
+        }
+      })
+      .catch(err => {
+        console.error('サムネイル描画エラー:', err);
+      });
+
+    thumbImg.addEventListener('click', async () => {
+      try {
+        const largeUrl = await getRenderedPageDataUrl(item.originalPageIndex, item.rotation, 1.2);
+        openPreviewModal(largeUrl || thumbImg.src || '', displayPageLabel);
+      } catch (err) {
+        console.error('拡大プレビュー描画エラー:', err);
+        openPreviewModal(thumbImg.src || '', displayPageLabel);
+      }
+    });
+    infoDiv.appendChild(thumbImg);
 
     const badge = document.createElement('span');
     badge.className = 'page-badge';
@@ -141,6 +231,9 @@ pdfFileInput.addEventListener('change', async function () {
   const file = this.files && this.files[0];
   statusElem.textContent = '';
   progressBar.style.width = '0%';
+  thumbCache.clear();
+  pdfJsDoc = null;
+  closePreviewModal();
 
   if (!file) {
     sourcePdfBytes = null;
@@ -157,6 +250,13 @@ pdfFileInput.addEventListener('change', async function () {
     sourcePdfBytes = await file.arrayBuffer();
     const pdfDoc = await PDFLib.PDFDocument.load(sourcePdfBytes);
     const count = pdfDoc.getPageCount();
+
+    if (window.pdfjsLib) {
+      const jsBuffer = sourcePdfBytes.slice(0);
+      pdfJsDoc = await pdfjsLib.getDocument({ data: jsBuffer }).promise;
+    } else {
+      statusElem.textContent = 'プレビュー用ライブラリ（pdf.js）を読み込めませんでした。ページ操作と保存は可能です。';
+    }
 
     pageItems = Array.from({ length: count }, (_, idx) => ({
       originalPageIndex: idx,
