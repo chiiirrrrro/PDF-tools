@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>A3譜面 左右分割PDF</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+  <link rel="stylesheet" href="../common.css" />
+  <link rel="stylesheet" href="./a3-split.css" />
+</head>
+<body>
+  <nav class="tool-nav">
+    <a href="../index.html">ホーム</a>
+    <a href="../splitter/index.html">PDF分割＆ZIP</a>
+    <a href="../merger/index.html">PDF合体</a>
+    <a href="../img-to-pdf/index.html">画像→PDF</a>
+    <a href="../page-editor/index.html">ページ整理</a>
+    <a href="./index.html" class="active">A3左右分割</a>
+  </nav>
+
+  <h1>A3譜面 左右分割</h1>
+  <h3>見開き・A3横長PDFを左半分・右半分の2ページに分割！</h3>
+  <h4>譜面などの横長ページを中央で左右に分け、<br>
+    1ページずつ順番に並んだPDFを作成できます。</h4>
+
+  <label>
+    出力ファイル名：
+    <input type="text" id="outputName" placeholder="例：分割済み楽譜" />
+  </label>
+
+  <label for="pdfFile" class="file-select-btn">PDFファイルを選択</label>
+  <input type="file" id="pdfFile" class="file-input-hidden" accept="application/pdf" />
+
+  <p id="fileInfo"></p>
+
+  <div class="option-setting option-group">
+    <label>
+      ページの並び順：
+      <select id="splitOrder">
+        <option value="ltr" selected>左 → 右（通常の楽譜・横書き順）</option>
+        <option value="rtl">右 → 左（右綴じ・縦書き順）</option>
+      </select>
+    </label>
+
+    <label style="display: flex; align-items: center; cursor: pointer;">
+      <input type="checkbox" id="fitA4Portrait" style="margin-right: 8px;" />
+      各半面をA4縦サイズにフィットさせる（オフの場合は分割した元の比率・サイズを維持）
+    </label>
+  </div>
+
+  <button id="convertBtn" type="button">左右に分割してダウンロード</button>
+
+  <div id="progress-container">
+    <div id="progress-bar"></div>
+  </div>
+
+  <p id="status"></p>
+
+  <div>
+    作成者名:ちー(X:<a href="https://x.com/chiiirrrrro" target="_blank">@chiiirrrrro</a>)<br />
+    不具合やご要望等がございましたら、お気軽にお知らせください。
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
